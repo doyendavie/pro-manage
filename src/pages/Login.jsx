@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { supabase } from "../supabaseClient"; 
-import { useNavigate } from "react-router-dom"; 
+import { supabase } from "../supabaseClient";
+import { useNavigate } from "react-router-dom";
 import "./Login.css";
 
 export default function Login() {
@@ -8,35 +8,54 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [isSignup, setIsSignup] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [notification, setNotification] = useState(""); // for inline messages
   const navigate = useNavigate();
+
+  // Detect environment for redirect
+  const redirectUrl =
+    import.meta.env.VITE_PROD_URL || "https://pro-manage-dun.vercel.app"; //window.location.origin;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setNotification(""); // clear previous notifications
 
     try {
-      let result;
       if (isSignup) {
-        result = await supabase.auth.signUp({
-          email,
-          password,
-        });
-      } else {
-        result = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-      }
+        // Sign up with redirect
+        const { data, error } = await supabase.auth.signUp(
+          { email, password },
+          { redirectTo: redirectUrl + "/dashboard" }
+        );
 
-      if (result.error) {
-        alert(result.error.message);
+        if (error) {
+          setNotification("Signup failed: " + error.message);
+        } else {
+          setNotification(
+            "Signup successful! Please check your email to verify your account."
+          );
+          setEmail("");
+          setPassword("");
+        }
       } else {
-        // ✅ redirect user after login/signup
-        navigate("/dashboard");
+        // Login
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (error) {
+          setNotification("Login failed: " + error.message);
+        } else {
+          setNotification("Login successful! Redirecting...");
+          setTimeout(() => {
+            navigate("/dashboard");
+          }, 1000);
+        }
       }
     } catch (err) {
       console.error("Auth error:", err);
-      alert("Something went wrong!");
+      setNotification("Something went wrong!");
     }
 
     setLoading(false);
@@ -51,13 +70,19 @@ export default function Login() {
           <div className="auth-tabs">
             <button
               className={isSignup ? "" : "active"}
-              onClick={() => setIsSignup(false)}
+              onClick={() => {
+                setIsSignup(false);
+                setNotification("");
+              }}
             >
               Login
             </button>
             <button
               className={isSignup ? "active" : ""}
-              onClick={() => setIsSignup(true)}
+              onClick={() => {
+                setIsSignup(true);
+                setNotification("");
+              }}
             >
               Sign Up
             </button>
@@ -91,9 +116,26 @@ export default function Login() {
             </button>
           </form>
 
+          {notification && (
+            <p
+              style={{
+                marginTop: "1rem",
+                color: notification.includes("successful") ? "green" : "red",
+                fontWeight: "bold",
+              }}
+            >
+              {notification}
+            </p>
+          )}
+
           <p className="toggle-text">
             {isSignup ? "Already have an account?" : "New here?"}{" "}
-            <span onClick={() => setIsSignup(!isSignup)}>
+            <span
+              onClick={() => {
+                setIsSignup(!isSignup);
+                setNotification("");
+              }}
+            >
               {isSignup ? "Login" : "Sign Up"}
             </span>
           </p>
